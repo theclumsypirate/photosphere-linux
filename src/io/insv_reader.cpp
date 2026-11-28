@@ -377,6 +377,13 @@ bool decodeAtTimes(const std::string& path, const std::vector<double>& times,
         avformat_close_input(&ctx);
         return false;
     }
+    // Lens buffers below are fixed at two entries; a third video track would
+    // write past them.
+    if (streams.size() > 2) {
+        error = "more than two video tracks are not supported";
+        avformat_close_input(&ctx);
+        return false;
+    }
     // One track means a side by side or stacked dual fisheye image. The loop
     // below splits each decoded frame into two lens images in that case.
     const bool eac = streams.size() >= 2 &&
@@ -553,6 +560,11 @@ bool readInsv(const std::string& path, std::vector<LensFrame>& out,
             videoStreams.push_back(static_cast<int>(i));
     if (videoStreams.empty()) {
         error = "no video tracks in INSV";
+        avformat_close_input(&ctx);
+        return false;
+    }
+    if (videoStreams.size() > 2) {
+        error = "more than two video tracks are not supported";
         avformat_close_input(&ctx);
         return false;
     }
@@ -755,6 +767,13 @@ bool streamInsvSequential(const std::string& path, double fromSeconds,
             streams.push_back(static_cast<int>(i));
     if (streams.empty()) {
         error = "no video track in container";
+        avformat_close_input(&ctx);
+        return false;
+    }
+    // Lens buffers below are fixed at two entries; a third video track would
+    // write past them.
+    if (streams.size() > 2) {
+        error = "more than two video tracks are not supported";
         avformat_close_input(&ctx);
         return false;
     }

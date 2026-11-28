@@ -806,6 +806,7 @@ void MainWindow::renderVideo() {
     options.output = dialogOptions.output.toStdString();
     options.width = dialogOptions.width;
     options.fps = dialogOptions.fps;
+    options.fisheyeFovDegrees = fovSpin_->value();
     options.everySeconds = dialogOptions.everySeconds;
     options.startTime = dialogOptions.startTime;
     options.endTime = dialogOptions.endTime;

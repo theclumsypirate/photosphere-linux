@@ -19,6 +19,7 @@ public:
         std::string output;
         int width = 2048;
         double fps = 60.0;
+        double fisheyeFovDegrees = 195.0;
         double everySeconds = 1.0;
         double startTime = 0.0;
         double endTime = 0.0; // 0 means end of file

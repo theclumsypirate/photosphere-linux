@@ -183,7 +183,7 @@ bool cmdBatch(int argc, char** argv) {
     const double everySeconds = numberOption(argc, argv, "--every", 10.0);
     if (everySeconds <= 0.0) {
         std::cerr << "--every must be greater than zero\n";
-        return 1;
+        return false;
     }
     const int count = static_cast<int>(numberOption(argc, argv, "--count", 2));
     const double duration = ps::io::insvDuration(input);
@@ -219,9 +219,9 @@ bool cmdBatch(int argc, char** argv) {
         std::string diagnostics;
         const ps::Panorama pano = ps::stitchDualFisheye(pair, options, diagnostics);
         if (pano.equirect.empty()) continue;
-        const std::string path = prefix + "_" +
-                                 std::string(3 - std::to_string(written).size(), '0') +
-                                 std::to_string(written) + ".jpg";
+        std::string number = std::to_string(written);
+        if (number.size() < 3) number.insert(0, 3 - number.size(), '0');
+        const std::string path = prefix + "_" + number + ".jpg";
         cv::imwrite(path, pano.equirect);
         std::cout << "t=" << frames[i].timestamp << " s -> " << path << "\n";
         ++written;
@@ -244,6 +244,10 @@ bool cmdVideo(int argc, char** argv) {
                                     ? numberOption(argc, argv, "--every",
                                                    1.0 / sourceFps)
                                     : 1.0 / sourceFps;
+    if (everySeconds <= 0.0) {
+        std::cerr << "video: --every must be greater than zero\n";
+        return false;
+    }
     const double duration = ps::io::insvDuration(input);
     const double fps = optionProvided(argc, argv, "--fps")
                            ? numberOption(argc, argv, "--fps", sourceFps)
@@ -317,6 +321,7 @@ bool cmdVideo(int argc, char** argv) {
               << " equirectangular frames, " << width << "x" << width / 2 << " @ " << fps
               << " fps\n";
     int written = 0;
+    bool writeFailed = false;
     auto onFrames = [&](const std::vector<ps::LensFrame>& frames) -> bool {
         if (frames.empty()) return true;
         if (frames[0].lens == -1) {
@@ -326,6 +331,7 @@ bool cmdVideo(int argc, char** argv) {
                            0, 0, cv::INTER_AREA);
             if (!writer.write(direct, error)) {
                 std::cerr << "video: " << error << "\n";
+                writeFailed = true;
                 return false;
             }
             ++written;
@@ -341,6 +347,7 @@ bool cmdVideo(int argc, char** argv) {
         if (frame.empty()) return true;
         if (!writer.write(frame, error)) {
             std::cerr << "video: " << error << "\n";
+            writeFailed = true;
             return false;
         }
         ++written;
@@ -349,8 +356,12 @@ bool cmdVideo(int argc, char** argv) {
                       << " frames encoded\n";
         return true;
     };
-    ps::io::streamInsvAtTimes(input, times, onFrames, error);
+    const bool decodeOk = ps::io::streamInsvAtTimes(input, times, onFrames, error);
     writer.finish();
+    if (!decodeOk || writeFailed || !error.empty()) {
+        std::cerr << "video: export failed: " << error << "\n";
+        return false;
+    }
     std::cout << "Wrote " << output << " with " << written << " panorama frames\n";
     return written > 0;
 }
@@ -418,9 +429,9 @@ bool cmdAuto(int argc, char** argv) {
     if (!error.empty()) std::cerr << "auto warnings:\n" << error;
     int index = 0;
     for (const auto& item : items) {
-        const std::string name = "pano_" +
-                                 std::string(3 - std::to_string(index).size(), '0') +
-                                 std::to_string(index) + ".jpg";
+        std::string number = std::to_string(index);
+        if (number.size() < 3) number.insert(0, 3 - number.size(), '0');
+        const std::string name = "pano_" + number + ".jpg";
         const std::string path = (std::filesystem::path(dir) / name).string();
         cv::imwrite(path, item.panorama.equirect);
         std::cout << item.source << " -> " << path << " (" << item.diagnostics << ")\n";

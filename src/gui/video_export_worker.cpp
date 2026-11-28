@@ -28,6 +28,7 @@ void VideoExportWorker::run() {
 
     StitchOptions stitchOptions;
     stitchOptions.width = width;
+    stitchOptions.fisheyeFovDegrees = options_.fisheyeFovDegrees;
     stitchOptions.multiband = options_.multiband;
     stitchOptions.flipLenses = options_.flipLenses;
     stitchOptions.dropOutliers = false;
@@ -81,6 +82,7 @@ void VideoExportWorker::run() {
     emit progress(0, static_cast<int>(times.size()), "Decoding video frames...");
 
     int written = 0;
+    bool writeFailed = false;
     const size_t total = times.size();
     auto onFrames = [&](const std::vector<LensFrame>& frames) -> bool {
         if (cancelled()) return false;
@@ -94,7 +96,7 @@ void VideoExportWorker::run() {
             if (direct.cols != width || direct.rows != width / 2)
                 cv::resize(direct, direct, cv::Size(width, width / 2),
                            0, 0, cv::INTER_AREA);
-            if (!writer.write(direct, error)) return false;
+            if (!writer.write(direct, error)) { writeFailed = true; return false; }
             ++written;
             return true;
         }
@@ -104,21 +106,24 @@ void VideoExportWorker::run() {
                                                 stitchOptions, diagnostics);
         if (pano.equirect.empty()) return true;
         cv::Mat frame = pano.equirect;
-        if (stabilized) frame = stabilizer.apply(frame, frames[0].timestamp - options_.startTime);
+        // Both the decoder timestamp and the IMU timeline are relative to the
+        // start of the source video, not to the selected export range.
+        if (stabilized) frame = stabilizer.apply(frame, frames[0].timestamp);
         if (frame.empty()) return true;
-        if (!writer.write(frame, error)) return false;
+        if (!writer.write(frame, error)) { writeFailed = true; return false; }
         ++written;
         emit progress(written, static_cast<int>(total),
                           QString("Encoding frame %1 of %2").arg(written).arg(total));
         return true;
     };
-    io::streamInsvAtTimes(options_.input, times, onFrames, error);
+    const bool decodeOk = io::streamInsvAtTimes(options_.input, times, onFrames, error);
     writer.finish();
     if (cancelled()) {
         emit finished(false, "Export cancelled");
-    } else if (written == 0) {
-        emit finished(false, error.empty() ? "No panorama frames were produced" :
-                                             QString::fromStdString(error));
+    } else if (!decodeOk || writeFailed || !error.empty() || written == 0) {
+        emit finished(false, error.empty()
+                                 ? "Video export failed"
+                                 : QString::fromStdString(error));
     } else {
         emit finished(true, QString("Exported %1 panorama frames to %2")
                                 .arg(written)
