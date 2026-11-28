@@ -1,5 +1,7 @@
 #include "gui/general_settings.hpp"
 
+#include "core/cuda_convert.hpp"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -11,6 +13,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QRegularExpression>
@@ -91,9 +94,18 @@ GeneralSettingsDialog::GeneralSettingsDialog(QWidget* parent) : QDialog(parent) 
     softwareCheck_->setChecked(current.softwareRendering);
     gpuCheck_ = new QCheckBox("Use GPU when available (video decode and preview)", this);
     gpuCheck_->setChecked(current.preferGpu);
-    cudaCheck_ = new QCheckBox("Use CUDA for image conversion (experimental, needs a CUDA build and restart)", this);
-    cudaCheck_->setChecked(current.useCuda);
+    cudaCompatible_ = ps::cudaAvailable();
+    cudaCheck_ = new QCheckBox("Use CUDA for image conversion (experimental)", this);
+    cudaCheck_->setChecked(current.useCuda && cudaCompatible_);
+    cudaStatus_ = new QLabel(this);
+    cudaStatus_->setText(cudaCompatible_
+                             ? "Compatible: CUDA device available"
+                             : "Not compatible: no CUDA device or CUDA build");
+    cudaStatus_->setStyleSheet(cudaCompatible_ ? "color: green" : "color: red");
+    connect(cudaCheck_, &QCheckBox::toggled, this,
+            &GeneralSettingsDialog::onCudaToggled);
     initial_ = current;
+    initial_.useCuda = cudaCheck_->isChecked();
 
     auto* form = new QFormLayout();
     form->addRow(new QLabel("Optional: change your default file explorer for opening"),
@@ -105,6 +117,7 @@ GeneralSettingsDialog::GeneralSettingsDialog(QWidget* parent) : QDialog(parent) 
     form->addRow(softwareCheck_);
     form->addRow(gpuCheck_);
     form->addRow(cudaCheck_);
+    form->addRow("", cudaStatus_);
 
     auto* updateLayout = new QHBoxLayout();
     auto* checkButton = new QPushButton("Check for updates", this);
@@ -152,6 +165,16 @@ AppSettings GeneralSettingsDialog::settings() const {
     out.preferGpu = gpuCheck_->isChecked();
     out.useCuda = cudaCheck_->isChecked();
     return out;
+}
+
+void GeneralSettingsDialog::onCudaToggled(bool checked) {
+    if (!checked || cudaCompatible_) return;
+    cudaCheck_->setChecked(false);
+    QMessageBox::warning(this, "Not compatible",
+                         "CUDA image conversion is not available on this "
+                         "computer. Photosphere was built without CUDA or no "
+                         "CUDA device was detected. The CPU converter will be "
+                         "used instead.");
 }
 
 void GeneralSettingsDialog::checkForUpdates() {

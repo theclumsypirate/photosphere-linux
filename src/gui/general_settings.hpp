@@ -39,6 +39,7 @@ signals:
 private slots:
     void checkForUpdates();
     void openLatestRelease(const QString& link);
+    void onCudaToggled(bool checked);
 
 private:
     QComboBox* explorerCombo_ = nullptr;
@@ -49,6 +50,8 @@ private:
     QCheckBox* softwareCheck_ = nullptr;
     QCheckBox* gpuCheck_ = nullptr;
     QCheckBox* cudaCheck_ = nullptr;
+    QLabel* cudaStatus_ = nullptr;
+    bool cudaCompatible_ = false;
     QLabel* updateLabel_ = nullptr;
     QString latestReleaseUrl_;
     QString currentVersion_ = "1.0.1";
