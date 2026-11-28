@@ -725,9 +725,9 @@ void MainWindow::autoStitchAll() {
     }
     int index = 0;
     for (const auto& item : items) {
-        const std::string name = "pano_" +
-                                 std::string(3 - std::to_string(index).size(), '0') +
-                                 std::to_string(index) + ".jpg";
+        std::string number = std::to_string(index);
+        if (number.size() < 3) number.insert(0, 3 - number.size(), '0');
+        const std::string name = "pano_" + number + ".jpg";
         const std::string path = (std::filesystem::path(dir.toStdString()) / name).string();
         QString saveError;
         const bool saved = saveImageFile(QString::fromStdString(path),

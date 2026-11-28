@@ -117,10 +117,12 @@ void VideoExportWorker::run() {
         return true;
     };
     const bool decodeOk = io::streamInsvAtTimes(options_.input, times, onFrames, error);
-    writer.finish();
+    std::string finishError;
+    const bool muxOk = writer.finish(finishError);
+    if (!finishError.empty() && error.empty()) error = finishError;
     if (cancelled()) {
         emit finished(false, "Export cancelled");
-    } else if (!decodeOk || writeFailed || !error.empty() || written == 0) {
+    } else if (!decodeOk || writeFailed || !muxOk || !error.empty() || written == 0) {
         emit finished(false, error.empty()
                                  ? "Video export failed"
                                  : QString::fromStdString(error));

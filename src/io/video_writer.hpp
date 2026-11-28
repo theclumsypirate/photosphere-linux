@@ -31,7 +31,8 @@ public:
 
     bool open(std::string& error);
     bool write(const cv::Mat& bgr, std::string& error);
-    void finish();
+    // Flushes the encoder and muxer. Returns false on any mux error.
+    bool finish(std::string& error);
 
     static void setPreferHardwareEncoder(bool enabled);
 
@@ -44,7 +45,7 @@ public:
     Mp4Writer& operator=(const Mp4Writer&) = delete;
 
 private:
-    void pumpAudio(double uptoSeconds, bool all);
+    bool pumpAudio(double uptoSeconds, bool all, std::string& error);
 
     struct Impl;
     Impl* impl_ = nullptr;

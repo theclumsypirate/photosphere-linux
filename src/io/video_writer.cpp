@@ -298,7 +298,8 @@ Mp4Writer::Mp4Writer(const std::string& path, int width, int height, double fps)
                      nullptr, nullptr, 0, 18.0, 0, true, false, false, false, false}) {}
 
 Mp4Writer::~Mp4Writer() {
-    finish();
+    std::string ignored;
+    finish(ignored);
     delete impl_;
 }
 
@@ -492,8 +493,8 @@ bool Mp4Writer::open(std::string& error) {
     return true;
 }
 
-void Mp4Writer::pumpAudio(double uptoSeconds, bool all) {
-    if (!impl_->audioOutputStream || impl_->audioStreamIndex < 0) return;
+bool Mp4Writer::pumpAudio(double uptoSeconds, bool all, std::string& error) {
+    if (!impl_->audioOutputStream || impl_->audioStreamIndex < 0) return true;
     AVStream* input = impl_->audioFormat->streams[impl_->audioStreamIndex];
     AVStream* output = impl_->audioOutputStream;
     const AVRational inTimeBase = input->time_base;
@@ -516,10 +517,17 @@ void Mp4Writer::pumpAudio(double uptoSeconds, bool all) {
                                             output->time_base);
         }
         packet->stream_index = output->index;
-        av_interleaved_write_frame(impl_->format, packet);
+        const int rc = av_interleaved_write_frame(impl_->format, packet);
         av_packet_unref(packet);
+        if (rc < 0) {
+            char message[AV_ERROR_MAX_STRING_SIZE] = {};
+            av_strerror(rc, message, sizeof(message));
+            error = std::string("audio mux failed: ") + message;
+            return false;
+        }
         ++impl_->audioIndex;
     }
+    return true;
 }
 
 bool Mp4Writer::write(const cv::Mat& bgr, std::string& error) {
@@ -528,7 +536,7 @@ bool Mp4Writer::write(const cv::Mat& bgr, std::string& error) {
         error = "frame dimensions do not match the writer";
         return false;
     }
-    pumpAudio(static_cast<double>(impl_->pts) / impl_->fps, false);
+    if (!pumpAudio(static_cast<double>(impl_->pts) / impl_->fps, false, error)) return false;
     if (av_frame_make_writable(impl_->frame) < 0) { error = "cannot make frame writable"; return false; }
     if (!impl_->sws) {
         impl_->sws = sws_getContext(impl_->width, impl_->height, AV_PIX_FMT_BGR24,
@@ -559,16 +567,31 @@ bool Mp4Writer::write(const cv::Mat& bgr, std::string& error) {
             }
         }
         impl_->packet->stream_index = impl_->stream->index;
-        av_interleaved_write_frame(impl_->format, impl_->packet);
+        const int rc = av_interleaved_write_frame(impl_->format, impl_->packet);
         av_packet_unref(impl_->packet);
+        if (rc < 0) {
+            char message[AV_ERROR_MAX_STRING_SIZE] = {};
+            av_strerror(rc, message, sizeof(message));
+            error = std::string("video mux failed: ") + message;
+            return false;
+        }
     }
     return true;
 }
 
-void Mp4Writer::finish() {
-    if (!impl_->opened || impl_->finished) return;
+bool Mp4Writer::finish(std::string& error) {
+    if (!impl_->opened || impl_->finished) return true;
     impl_->finished = true;
-    avcodec_send_frame(impl_->encoder, nullptr);
+    bool ok = true;
+    auto check = [&](int rc, const char* what) {
+        if (rc >= 0) return;
+        char message[AV_ERROR_MAX_STRING_SIZE] = {};
+        av_strerror(rc, message, sizeof(message));
+        if (!error.empty()) error += "; ";
+        error += std::string(what) + ": " + message;
+        ok = false;
+    };
+    check(avcodec_send_frame(impl_->encoder, nullptr), "flush encoder");
     int rc = 0;
     while ((rc = avcodec_receive_packet(impl_->encoder, impl_->packet)) == 0) {
         av_packet_rescale_ts(impl_->packet, impl_->encoder->time_base,
@@ -576,11 +599,11 @@ void Mp4Writer::finish() {
         impl_->packet->duration = av_rescale_q(1, impl_->encoder->time_base,
                                                impl_->stream->time_base);
         impl_->packet->stream_index = impl_->stream->index;
-        av_interleaved_write_frame(impl_->format, impl_->packet);
+        check(av_interleaved_write_frame(impl_->format, impl_->packet), "video mux");
         av_packet_unref(impl_->packet);
     }
-    pumpAudio(0, true);
-    av_write_trailer(impl_->format);
+    if (!pumpAudio(0, true, error)) ok = false;
+    check(av_write_trailer(impl_->format), "write trailer");
     for (AVPacket* packet : impl_->audioPackets) av_packet_free(&packet);
     impl_->audioPackets.clear();
     impl_->audioPacketTimes.clear();
@@ -592,6 +615,7 @@ void Mp4Writer::finish() {
         avio_closep(&impl_->format->pb);
     avcodec_free_context(&impl_->encoder);
     avformat_free_context(impl_->format);
+    return ok;
 }
 
 } // namespace ps::io
@@ -609,7 +633,7 @@ void Mp4Writer::setHevc(bool) {}
 void Mp4Writer::setAudioSource(const std::string&, double, double) {}
 void Mp4Writer::setAmbisonicRotation(std::function<Mat3(double)>) {}
 void Mp4Writer::setForceAmbisonic(bool) {}
-void Mp4Writer::pumpAudio(double, bool) {}
+bool Mp4Writer::pumpAudio(double, bool, std::string&) { return true; }
 
 Mp4Writer::Mp4Writer(const std::string&, int, int, double) : impl_(new Impl()) {}
 Mp4Writer::~Mp4Writer() { delete impl_; }
@@ -621,7 +645,7 @@ bool Mp4Writer::write(const cv::Mat&, std::string& error) {
     error = "built without libav: MP4 output is disabled";
     return false;
 }
-void Mp4Writer::finish() {}
+bool Mp4Writer::finish(std::string&) { return true; }
 
 } // namespace ps::io
 

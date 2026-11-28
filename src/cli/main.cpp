@@ -357,8 +357,10 @@ bool cmdVideo(int argc, char** argv) {
         return true;
     };
     const bool decodeOk = ps::io::streamInsvAtTimes(input, times, onFrames, error);
-    writer.finish();
-    if (!decodeOk || writeFailed || !error.empty()) {
+    std::string finishError;
+    const bool muxOk = writer.finish(finishError);
+    if (!finishError.empty() && error.empty()) error = finishError;
+    if (!decodeOk || writeFailed || !muxOk || !error.empty()) {
         std::cerr << "video: export failed: " << error << "\n";
         return false;
     }
