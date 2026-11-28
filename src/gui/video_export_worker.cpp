@@ -85,6 +85,10 @@ void VideoExportWorker::run() {
     auto onFrames = [&](const std::vector<LensFrame>& frames) -> bool {
         if (cancelled()) return false;
         if (frames.empty()) return true;
+        // Never emit more frames than the selected range requested. A decoder
+        // may deliver a frame past the last timestamp because of keyframe
+        // alignment, and writing it would inflate the progress counter.
+        if (written >= static_cast<int>(total)) return false;
         if (frames[0].lens == -1) {
             cv::Mat direct = frames[0].image;
             if (direct.cols != width || direct.rows != width / 2)

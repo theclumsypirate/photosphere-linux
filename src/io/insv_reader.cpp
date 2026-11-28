@@ -323,6 +323,7 @@ bool decodeAtTimes(const std::string& path, const std::vector<double>& times,
     const bool useSequential = sorted && !probeVideo(path).eac;
     if (useSequential) {
         size_t next = 0;
+        bool emitted = false;
         std::string streamError;
         const double firstTarget = times.empty() ? 0.0
                                                  : std::max(0.0, times.front() - 0.5);
@@ -342,12 +343,19 @@ bool decodeAtTimes(const std::string& path, const std::vector<double>& times,
                     }
                     if (out)
                         for (auto& f : picked) out->push_back(std::move(f));
+                    emitted = true;
                     ++next;
                 }
                 return next < times.size();
             },
             streamError, 0);
-        if (!streamError.empty() && out && out->empty()) error = streamError;
+        // The sequential pass already produced every requested frame. Running
+        // the seek loop below as well would decode and emit them twice.
+        if (!emitted && !times.empty())
+            error = streamError.empty()
+                        ? "no frames decoded at the requested timestamps"
+                        : streamError;
+        return emitted || times.empty();
     }
 
     AVFormatContext* ctx = nullptr;
