@@ -1,5 +1,7 @@
 #include "gui/viewer_widget.hpp"
 
+#include "core/cuda_convert.hpp"
+
 #include <QIcon>
 #include <QMouseEvent>
 #include <QOpenGLContext>
@@ -11,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace ps::gui {
 namespace {
@@ -230,7 +233,8 @@ void ViewerWidget::setPanorama(const cv::Mat& bgr) {
     }
     makeCurrent();
     cv::Mat rgb;
-    cv::cvtColor(bgr, rgb, cv::COLOR_BGR2RGB);
+    if (!(std::getenv("PS_USE_CUDA") && cudaBgrToRgb(bgr, rgb)))
+        cv::cvtColor(bgr, rgb, cv::COLOR_BGR2RGB);
     if (!hasTexture_ || texture_.width() != rgb.cols ||
         texture_.height() != rgb.rows) {
         texture_.destroy();
@@ -383,7 +387,8 @@ void ViewerWidget::setSecondaryPanorama(const cv::Mat& bgr) {
     }
     makeCurrent();
     cv::Mat rgb;
-    cv::cvtColor(bgr, rgb, cv::COLOR_BGR2RGB);
+    if (!(std::getenv("PS_USE_CUDA") && cudaBgrToRgb(bgr, rgb)))
+        cv::cvtColor(bgr, rgb, cv::COLOR_BGR2RGB);
     if (!hasTexture2_ || texture2_.width() != rgb.cols ||
         texture2_.height() != rgb.rows) {
         texture2_.destroy();

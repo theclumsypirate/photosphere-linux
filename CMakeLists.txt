@@ -13,6 +13,7 @@ option(PS_WITH_LIBRAW "Enable DNG decoding through LibRaw" ON)
 option(PS_WITH_FFMPEG "Enable INSV decoding through libav" ON)
 option(PS_BUILD_GUI "Build the Qt 6 GUI (phase 2)" OFF)
 option(PS_BUILD_TESTS "Build unit tests" ON)
+option(PS_WITH_CUDA "Build optional CUDA conversion module" OFF)
 
 find_package(OpenCV 4 REQUIRED COMPONENTS
   core imgproc imgcodecs features2d flann photo stitching calib3d)
@@ -42,6 +43,15 @@ add_library(ps_core
   src/core/little_planet.cpp)
 target_include_directories(ps_core PUBLIC src)
 target_link_libraries(ps_core PUBLIC ${OpenCV_LIBS} Threads::Threads)
+
+if(PS_WITH_CUDA)
+  enable_language(CUDA)
+  target_sources(ps_core PRIVATE src/core/cuda_convert.cu)
+  target_link_libraries(ps_core PUBLIC CUDA::cudart)
+  message(STATUS "CUDA conversion module enabled")
+else()
+  target_sources(ps_core PRIVATE src/core/cuda_convert_stub.cpp)
+endif()
 
 # I/O: image readers, INSV demux, frame store.
 add_library(ps_io

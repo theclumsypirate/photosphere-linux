@@ -44,6 +44,7 @@ AppSettings loadAppSettings() {
     out.forceX11 = settings.value("forceX11", false).toBool();
     out.softwareRendering = settings.value("softwareRendering", false).toBool();
     out.preferGpu = settings.value("preferGpu", true).toBool();
+    out.useCuda = settings.value("useCuda", false).toBool();
     return out;
 }
 
@@ -56,6 +57,7 @@ void saveAppSettings(const AppSettings& settings) {
     store.setValue("forceX11", settings.forceX11);
     store.setValue("softwareRendering", settings.softwareRendering);
     store.setValue("preferGpu", settings.preferGpu);
+    store.setValue("useCuda", settings.useCuda);
     store.sync();
 }
 
@@ -89,6 +91,8 @@ GeneralSettingsDialog::GeneralSettingsDialog(QWidget* parent) : QDialog(parent) 
     softwareCheck_->setChecked(current.softwareRendering);
     gpuCheck_ = new QCheckBox("Use GPU when available (video decode and preview)", this);
     gpuCheck_->setChecked(current.preferGpu);
+    cudaCheck_ = new QCheckBox("Use CUDA for image conversion (experimental, needs a CUDA build and restart)", this);
+    cudaCheck_->setChecked(current.useCuda);
     initial_ = current;
 
     auto* form = new QFormLayout();
@@ -100,6 +104,7 @@ GeneralSettingsDialog::GeneralSettingsDialog(QWidget* parent) : QDialog(parent) 
     form->addRow(forceX11Check_);
     form->addRow(softwareCheck_);
     form->addRow(gpuCheck_);
+    form->addRow(cudaCheck_);
 
     auto* updateLayout = new QHBoxLayout();
     auto* checkButton = new QPushButton("Check for updates", this);
@@ -120,7 +125,8 @@ GeneralSettingsDialog::GeneralSettingsDialog(QWidget* parent) : QDialog(parent) 
         const AppSettings next = settings();
         if (next.forceX11 != initial_.forceX11 ||
             next.softwareRendering != initial_.softwareRendering ||
-            next.preferGpu != initial_.preferGpu) {
+            next.preferGpu != initial_.preferGpu ||
+            next.useCuda != initial_.useCuda) {
             emit restartRequested();
         }
         accept();
@@ -144,6 +150,7 @@ AppSettings GeneralSettingsDialog::settings() const {
     out.forceX11 = forceX11Check_->isChecked();
     out.softwareRendering = softwareCheck_->isChecked();
     out.preferGpu = gpuCheck_->isChecked();
+    out.useCuda = cudaCheck_->isChecked();
     return out;
 }
 

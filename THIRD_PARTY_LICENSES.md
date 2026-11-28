@@ -21,6 +21,22 @@ Full license texts for the main components are included in the
 [licenses](licenses) directory and inside the AppImage at
 `usr/share/licenses/photosphere-linux/`.
 
+## Algorithm references
+
+The optional CUDA module and parts of the stitching pipeline were inspired by
+ideas from these public projects. No source code was copied from them; the
+implementations in this repository are original MIT-licensed code.
+
+| Project | License | Upstream |
+| --- | --- | --- |
+| nvImageCodec | Apache-2.0 | https://github.com/NVIDIA/nvImageCodec |
+| stitchEm | MIT | https://github.com/stitchEm/stitchEm |
+| NVIDIA Video Codec SDK samples | Mixed, see upstream | https://github.com/NVIDIA/video-sdk-samples |
+| gpu-based-image-stitching | No license; ideas only | https://github.com/duchengyao/gpu-based-image-stitching |
+
+The CUDA conversion module is disabled unless Photosphere is built with
+`-DPS_WITH_CUDA=ON` and the user enables it in General Settings.
+
 ## Written offer for source code
 
 The bundled libraries are unmodified binaries taken from Ubuntu 26.04

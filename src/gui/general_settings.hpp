@@ -19,6 +19,7 @@ struct AppSettings {
     bool forceX11 = false;
     bool softwareRendering = false;
     bool preferGpu = true;
+    bool useCuda = false;
 };
 
 AppSettings loadAppSettings();
@@ -47,6 +48,7 @@ private:
     QCheckBox* forceX11Check_ = nullptr;
     QCheckBox* softwareCheck_ = nullptr;
     QCheckBox* gpuCheck_ = nullptr;
+    QCheckBox* cudaCheck_ = nullptr;
     QLabel* updateLabel_ = nullptr;
     QString latestReleaseUrl_;
     QString currentVersion_ = "1.0.1";
